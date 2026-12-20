@@ -1,20 +1,19 @@
 package com.example.aimbot;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
 import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.render.Camera;
 
 public class EspRenderer {
 
@@ -31,7 +30,6 @@ public class EspRenderer {
 
             for (PlayerEntity p : client.world.getPlayers()) {
                 if (p == client.player) continue;
-
                 renderPlayerESP(matrices, p, camPos, immediate, context.camera(), client);
             }
 
@@ -40,9 +38,9 @@ public class EspRenderer {
     }
 
     private static void renderPlayerESP(MatrixStack matrices, PlayerEntity p, Vec3d camPos,
-                                        VertexConsumerProvider.Immediate immediate, Camera camera, MinecraftClient client) {
+                                        VertexConsumerProvider.Immediate immediate, Camera camera,
+                                        MinecraftClient client) {
 
-        // Bounding box
         Box box = p.getBoundingBox();
         float minX = (float) (box.minX - camPos.x);
         float minY = (float) (box.minY - camPos.y);
@@ -54,25 +52,20 @@ public class EspRenderer {
         matrices.push();
         Matrix4f mat = matrices.peek().getPositionMatrix();
 
-        // 1. Box
         VertexConsumer boxConsumer = immediate.getBuffer(RenderLayer.getLines());
         drawBox(boxConsumer, mat, minX, minY, minZ, maxX, maxY, maxZ, 0f, 1f, 0f, 0.8f);
 
-        // 2. Bones (skeleton)
         Vec3d head = p.getEyePos().subtract(camPos);
         Vec3d feet = p.getPos().subtract(camPos);
 
-        // Head center
-        float headY = (float) head.y;
         float headX = (float) head.x;
+        float headY = (float) head.y;
         float headZ = (float) head.z;
 
-        // Body center
         float bodyX = (float) (p.getX() - camPos.x);
         float bodyZ = (float) (p.getZ() - camPos.z);
         float hipY = (float) ((p.getY() + p.getHeight() * 0.45) - camPos.y);
 
-        // Left/right shoulders and hands
         float yawRad = (float) Math.toRadians(p.getYaw());
         float sideX = (float) Math.cos(yawRad) * 0.28f;
         float sideZ = (float) Math.sin(yawRad) * 0.28f;
@@ -87,54 +80,33 @@ public class EspRenderer {
 
         VertexConsumer boneConsumer = immediate.getBuffer(RenderLayer.getLines());
 
-        // Spine
         drawLine(boneConsumer, mat, headX, headY, headZ, bodyX, hipY, bodyZ, 1f, 1f, 1f, 1f);
+        drawLine(boneConsumer, mat, (float) lShoulder.x, (float) lShoulder.y, (float) lShoulder.z,
+                (float) rShoulder.x, (float) rShoulder.y, (float) rShoulder.z, 1f, 1f, 1f, 1f);
+        drawLine(boneConsumer, mat, (float) lShoulder.x, (float) lShoulder.y, (float) lShoulder.z,
+                (float) lHand.x, (float) lHand.y, (float) lHand.z, 1f, 1f, 1f, 1f);
+        drawLine(boneConsumer, mat, (float) rShoulder.x, (float) rShoulder.y, (float) rShoulder.z,
+                (float) rHand.x, (float) rHand.y, (float) rHand.z, 1f, 1f, 1f, 1f);
+        drawLine(boneConsumer, mat, bodyX, hipY, bodyZ, (float) lFoot.x, (float) lFoot.y, (float) lFoot.z, 1f, 1f, 1f, 1f);
+        drawLine(boneConsumer, mat, bodyX, hipY, bodyZ, (float) rFoot.x, (float) rFoot.y, (float) rFoot.z, 1f, 1f, 1f, 1f);
 
-        // Shoulders
-        drawLine(boneConsumer, mat, lShoulder.x, lShoulder.y, lShoulder.z,
-                rShoulder.x, rShoulder.y, rShoulder.z, 1f, 1f, 1f, 1f);
-
-        // Arms
-        drawLine(boneConsumer, mat, lShoulder.x, lShoulder.y, lShoulder.z,
-                lHand.x, lHand.y, lHand.z, 1f, 1f, 1f, 1f);
-        drawLine(boneConsumer, mat, rShoulder.x, rShoulder.y, rShoulder.z,
-                rHand.x, rHand.y, rHand.z, 1f, 1f, 1f, 1f);
-
-        // Legs
-        drawLine(boneConsumer, mat, bodyX, hipY, bodyZ, lFoot.x, lFoot.y, lFoot.z, 1f, 1f, 1f, 1f);
-        drawLine(boneConsumer, mat, bodyX, hipY, bodyZ, rFoot.x, rFoot.y, rFoot.z, 1f, 1f, 1f, 1f);
-
-        // 3. Nickname
         String name = p.getName().getString();
         double dist = client.player.distanceTo(p);
         String label = name + " [" + String.format("%.1f", dist) + "m]";
 
-        // Items in hands
         ItemStack mainHand = p.getMainHandStack();
         ItemStack offHand = p.getOffHandStack();
 
-        String mainItem = mainHand.isEmpty() ? "" : mainHand.getName().getString();
-        String offItem = offHand.isEmpty() ? "" : offHand.getName().getString();
-
-        // Render text via immediate
-        matrices.push();
-        matrices.translate(0, (p.getY() + p.getHeight() + 0.3) - camPos.y, 0);
-        // simple text billboard
-        // For proper text rendering we use vertex consumer
-        matrices.pop();
-
-        // Note: Text rendering requires WorldRenderEvents context.drawLabel; keep simple for now
-        // We use client textRenderer draw with matrix stack
         drawText3D(client, matrices, immediate, label, bodyX,
-                (float)(p.getY() + p.getHeight() + 0.4 - camPos.y), bodyZ, camera);
+                (float) (p.getY() + p.getHeight() + 0.4 - camPos.y), bodyZ, camera);
 
-        if (!mainItem.isEmpty()) {
-            drawText3D(client, matrices, immediate, "R: " + mainItem, lHand.x,
-                    lHand.y + 0.2f, lHand.z, camera);
+        if (!mainHand.isEmpty()) {
+            drawText3D(client, matrices, immediate, "R: " + mainHand.getName().getString(), (float) lHand.x,
+                    (float) lHand.y + 0.2f, (float) lHand.z, camera);
         }
-        if (!offItem.isEmpty()) {
-            drawText3D(client, matrices, immediate, "L: " + offItem, rHand.x,
-                    rHand.y + 0.2f, rHand.z, camera);
+        if (!offHand.isEmpty()) {
+            drawText3D(client, matrices, immediate, "L: " + offHand.getName().getString(), (float) rHand.x,
+                    (float) rHand.y + 0.2f, (float) rHand.z, camera);
         }
 
         matrices.pop();
@@ -144,17 +116,14 @@ public class EspRenderer {
                                 float minX, float minY, float minZ,
                                 float maxX, float maxY, float maxZ,
                                 float r, float g, float b, float a) {
-        // Bottom
         line(consumer, mat, minX, minY, minZ, maxX, minY, minZ, r, g, b, a);
         line(consumer, mat, maxX, minY, minZ, maxX, minY, maxZ, r, g, b, a);
         line(consumer, mat, maxX, minY, maxZ, minX, minY, maxZ, r, g, b, a);
         line(consumer, mat, minX, minY, maxZ, minX, minY, minZ, r, g, b, a);
-        // Top
         line(consumer, mat, minX, maxY, minZ, maxX, maxY, minZ, r, g, b, a);
         line(consumer, mat, maxX, maxY, minZ, maxX, maxY, maxZ, r, g, b, a);
         line(consumer, mat, maxX, maxY, maxZ, minX, maxY, maxZ, r, g, b, a);
         line(consumer, mat, minX, maxY, maxZ, minX, maxY, minZ, r, g, b, a);
-        // Vertical
         line(consumer, mat, minX, minY, minZ, minX, maxY, minZ, r, g, b, a);
         line(consumer, mat, maxX, minY, minZ, maxX, maxY, minZ, r, g, b, a);
         line(consumer, mat, maxX, minY, maxZ, maxX, maxY, maxZ, r, g, b, a);
@@ -186,8 +155,7 @@ public class EspRenderer {
         matrices.scale(scale, scale, scale);
 
         client.textRenderer.draw(text, 0, 0, 0xFFFFFF, false, matrices.peek().getPositionMatrix(),
-                immediate, net.minecraft.client.font.TextRenderer.TextLayerType.SEE_THROUGH,
-                0, 0xF000F0);
+                immediate, TextRenderer.TextLayerType.SEE_THROUGH, 0, 0xF000F0);
 
         matrices.pop();
     }
