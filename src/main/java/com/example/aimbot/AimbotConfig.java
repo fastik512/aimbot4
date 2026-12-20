@@ -13,6 +13,7 @@ import java.io.FileWriter;
 
 public class AimbotConfig {
     public boolean enabled = false;
+    public boolean espEnabled = false;
     public double radius = 3.2;
     public float turnSpeed = 180.0f;
 
@@ -38,14 +39,19 @@ public class AimbotConfig {
     public Screen createScreen(Screen parent) {
         ConfigBuilder builder = ConfigBuilder.create()
                 .setParentScreen(parent)
-                .setTitle(Text.literal("Aimbot 3.2 Settings"));
+                .setTitle(Text.literal("Aimbot 3.2 + ESP Settings"));
 
         ConfigEntryBuilder entry = builder.entryBuilder();
         var category = builder.getOrCreateCategory(Text.literal("General"));
 
-        category.addEntry(entry.startBooleanToggle(Text.literal("Enabled"), enabled)
+        category.addEntry(entry.startBooleanToggle(Text.literal("Aimbot Enabled"), enabled)
                 .setDefaultValue(false)
                 .setSaveConsumer(v -> enabled = v)
+                .build());
+
+        category.addEntry(entry.startBooleanToggle(Text.literal("ESP Enabled"), espEnabled)
+                .setDefaultValue(false)
+                .setSaveConsumer(v -> espEnabled = v)
                 .build());
 
         category.addEntry(entry.startDoubleField(Text.literal("Radius (blocks)"), radius)
