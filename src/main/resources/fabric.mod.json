@@ -5,11 +5,13 @@
   "name": "Aimbot 3.2",
   "environment": "client",
   "entrypoints": {
-    "client": ["com.example.aimbot.AimbotMod"]
+    "client": ["com.example.aimbot.AimbotMod"],
+    "modmenu": ["com.example.aimbot.ModMenuIntegration"]
   },
   "depends": {
     "fabricloader": ">=0.16.9",
     "minecraft": "~1.21.4",
-    "fabric-api": "*"
+    "fabric-api": "*",
+    "cloth-config": "*"
   }
 }
