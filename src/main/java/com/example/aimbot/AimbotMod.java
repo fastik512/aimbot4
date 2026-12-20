@@ -15,16 +15,25 @@ import org.lwjgl.glfw.GLFW;
 public class AimbotMod implements ClientModInitializer {
 
     private static KeyBinding toggleKey;
+    private static KeyBinding espKey;
     public static AimbotConfig CONFIG;
 
     @Override
     public void onInitializeClient() {
         CONFIG = AimbotConfig.load();
+        EspRenderer.register();
 
         toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.aimbot.toggle",
                 InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_R,
+                "category.aimbot"
+        ));
+
+        espKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.aimbot.esp",
+                InputUtil.Type.KEYSYM,
+                GLFW.GLFW_KEY_V,
                 "category.aimbot"
         ));
 
@@ -35,6 +44,12 @@ public class AimbotMod implements ClientModInitializer {
                 CONFIG.enabled = !CONFIG.enabled;
                 CONFIG.save();
                 client.player.sendMessage(Text.literal("Aimbot: " + (CONFIG.enabled ? "ON" : "OFF")), true);
+            }
+
+            while (espKey.wasPressed()) {
+                CONFIG.espEnabled = !CONFIG.espEnabled;
+                CONFIG.save();
+                client.player.sendMessage(Text.literal("ESP: " + (CONFIG.espEnabled ? "ON" : "OFF")), true);
             }
 
             if (!CONFIG.enabled || client.world == null) return;
